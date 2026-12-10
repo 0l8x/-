@@ -1,0 +1,27 @@
+name: Build ZENITH APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          if [ -f Zenith.zip ]; then unzip -o Zenith.zip;
+          elif [ -f GameForge.zip ]; then unzip -o GameForge.zip;
+          elif [ -f GameTool.zip ]; then unzip -o GameTool.zip; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Build (retries if Maven rate-limits)
+        run: |
+          for i in 1 2 3 4; do
+            gradle assembleDebug && exit 0
+            echo "Build failed, retry $i in 60s"
+            sleep 60
+          done
+          exit 1
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Zenith.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Zenith-apk, path: Zenith.apk }
